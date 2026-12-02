@@ -1,0 +1,509 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sistema de Orçamentos - Oficina Mecânica</title>
+    <style>
+        :root {
+            --primary: #1e3a8a;
+            --primary-hover: #1d4ed8;
+            --bg: #f3f4f6;
+            --card: #ffffff;
+            --text: #1f2937;
+            --border: #d1d5db;
+            --success: #15803d;
+            --danger: #b91c1c;
+        }
+        * { box-sizing: border-box; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+        body { background-color: var(--bg); color: var(--text); margin: 0; padding: 20px; }
+        .container { max-width: 960px; margin: 0 auto; }
+        
+        header {
+            background: var(--primary);
+            color: white;
+            padding: 20px;
+            border-radius: 8px 8px 0 0;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        header h1 { margin: 0; font-size: 1.5rem; }
+        
+        .card {
+            background: var(--card);
+            padding: 20px;
+            border: 1px solid var(--border);
+            border-top: none;
+            margin-bottom: 20px;
+            border-radius: 0 0 8px 8px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.05);
+        }
+        .section-box {
+            background: var(--card);
+            padding: 20px;
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            margin-bottom: 20px;
+        }
+        h2 { margin-top: 0; font-size: 1.15rem; color: var(--primary); border-bottom: 2px solid var(--bg); padding-bottom: 8px; }
+        
+        .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 15px; margin-bottom: 15px; }
+        label { display: block; font-size: 0.85rem; font-weight: 600; margin-bottom: 5px; }
+        input, select, textarea {
+            width: 100%;
+            padding: 9px;
+            border: 1px solid var(--border);
+            border-radius: 5px;
+            font-size: 0.95rem;
+        }
+        input:focus, select:focus, textarea:focus { outline: none; border-color: var(--primary); }
+        
+        button {
+            background: var(--primary);
+            color: white;
+            border: none;
+            padding: 10px 16px;
+            border-radius: 5px;
+            cursor: pointer;
+            font-weight: 600;
+            font-size: 0.95rem;
+        }
+        button:hover { background: var(--primary-hover); }
+        button.btn-success { background: var(--success); }
+        button.btn-success:hover { background: #166534; }
+        button.btn-danger { background: var(--danger); padding: 6px 10px; font-size: 0.85rem; }
+        button.btn-secondary { background: #4b5563; }
+
+        .search-bar { display: flex; gap: 10px; align-items: flex-end; }
+        .search-bar input { max-width: 220px; text-transform: uppercase; font-weight: bold; }
+
+        .badge {
+            display: inline-block;
+            padding: 4px 10px;
+            border-radius: 12px;
+            font-size: 0.8rem;
+            font-weight: bold;
+        }
+        .badge-info { background: #dbeafe; color: #1e40af; }
+        .badge-warn { background: #fef3c7; color: #92400e; }
+
+        table { width: 100%; border-collapse: collapse; margin-top: 15px; }
+        th, td { border: 1px solid var(--border); padding: 10px; text-align: left; font-size: 0.9rem; }
+        th { background: #f9fafb; }
+        .text-right { text-align: right; }
+
+        .total-box {
+            text-align: right;
+            font-size: 1.3rem;
+            font-weight: bold;
+            margin-top: 15px;
+            color: var(--primary);
+        }
+
+        .actions-footer {
+            display: flex;
+            justify-content: flex-end;
+            gap: 10px;
+            margin-top: 20px;
+        }
+
+        .hidden { display: none; }
+
+        /* Estilos exclusivos para Impressão / PDF */
+        @media print {
+            body { background: white; padding: 0; }
+            .no-print { display: none !important; }
+            .section-box, .card { border: none; box-shadow: none; padding: 10px 0; }
+            header { background: #1e3a8a !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <header>
+        <div>
+            <h1>Orçamento & Ordem de Serviço</h1>
+            <small>Controle Automotivo Local</small>
+        </div>
+        <div id="dataAtual"></div>
+    </header>
+
+    <!-- 1. BUSCA POR PLACA -->
+    <div class="card no-print">
+        <h2>1. Localizar Veículo / Cliente</h2>
+        <div class="search-bar">
+            <div>
+                <label for="buscaPlaca">Placa do Veículo</label>
+                <input type="text" id="buscaPlaca" placeholder="ABC1D23" maxlength="8">
+            </div>
+            <button type="button" onclick="buscarPorPlaca()">Buscar Placa</button>
+            <button type="button" class="btn-secondary" onclick="exibirNovoCadastro()">+ Novo Cadastro</button>
+        </div>
+        <div id="statusBusca" style="margin-top: 10px;"></div>
+    </div>
+
+    <!-- 2. DADOS DO CLIENTE E VEÍCULO (Cadastrado ou Novo) -->
+    <div class="section-box" id="boxDadosVeiculo">
+        <h2>2. Dados do Cliente e Veículo</h2>
+        <input type="hidden" id="veiculoId">
+        
+        <div class="grid">
+            <div>
+                <label>Nome do Cliente *</label>
+                <input type="text" id="clienteNome" placeholder="Ex: João da Silva">
+            </div>
+            <div>
+                <label>Telefone / WhatsApp</label>
+                <input type="text" id="clienteTelefone" placeholder="(51) 99999-9999">
+            </div>
+            <div>
+                <label>CPF / CNPJ</label>
+                <input type="text" id="clienteCpf" placeholder="000.000.000-00">
+            </div>
+        </div>
+
+        <div class="grid">
+            <div>
+                <label>Placa *</label>
+                <input type="text" id="veiculoPlaca" style="text-transform: uppercase;" placeholder="ABC1D23">
+            </div>
+            <div>
+                <label>Modelo / Motor *</label>
+                <input type="text" id="veiculoModelo" placeholder="Ex: Corsa 1.8 / Classic 1.6">
+            </div>
+            <div>
+                <label>Ano</label>
+                <input type="number" id="veiculoAno" placeholder="2012">
+            </div>
+            <div>
+                <label>KM Atual</label>
+                <input type="number" id="veiculoKm" placeholder="125000">
+            </div>
+        </div>
+
+        <div class="no-print" id="areaBotaoSalvarCliente">
+            <button type="button" class="btn-success" onclick="salvarClienteVeiculo()">Salvar Cliente e Veículo no Banco</button>
+        </div>
+    </div>
+
+    <!-- 3. HISTÓRICO DE ORÇAMENTOS DO VEÍCULO -->
+    <div class="section-box hidden no-print" id="boxHistorico">
+        <h2>Histórico de Serviços deste Veículo</h2>
+        <table>
+            <thead>
+                <tr>
+                    <th>OS #</th>
+                    <th>Data</th>
+                    <th>Status</th>
+                    <th>Observações</th>
+                    <th class="text-right">Valor Total</th>
+                </tr>
+            </thead>
+            <tbody id="tabelaHistoricoBody"></tbody>
+        </table>
+    </div>
+
+    <!-- 4. ITENS DO ORÇAMENTO -->
+    <div class="section-box">
+        <h2>3. Peças e Serviços do Orçamento</h2>
+        
+        <div class="grid no-print" style="grid-template-columns: 130px 2fr 90px 130px auto; align-items: end;">
+            <div>
+                <label>Tipo</label>
+                <select id="itemTipo">
+                    <option value="Peca">Peça</option>
+                    <option value="Servico">Serviço</option>
+                </select>
+            </div>
+            <div>
+                <label>Descrição</label>
+                <input type="text" id="itemDescricao" placeholder="Ex: Jogo de velas NGK / Troca de óleo">
+            </div>
+            <div>
+                <label>Qtd</label>
+                <input type="number" id="itemQtd" value="1" min="1">
+            </div>
+            <div>
+                <label>Valor Unit. (R$)</label>
+                <input type="number" id="itemValor" step="0.01" placeholder="0.00">
+            </div>
+            <div>
+                <button type="button" onclick="adicionarItem()">+ Adicionar</button>
+            </div>
+        </div>
+
+        <table>
+            <thead>
+                <tr>
+                    <th>Tipo</th>
+                    <th>Descrição</th>
+                    <th class="text-right">Qtd</th>
+                    <th class="text-right">Valor Unit.</th>
+                    <th class="text-right">Subtotal</th>
+                    <th class="no-print" style="width: 70px;">Ação</th>
+                </tr>
+            </thead>
+            <tbody id="tabelaItensBody">
+                <tr><td colspan="6" style="text-align: center; color: #6b7280;">Nenhum item adicionado ainda.</td></tr>
+            </tbody>
+        </table>
+
+        <div class="grid" style="margin-top: 15px;">
+            <div>
+                <label>Diagnóstico / Observações Técnicas</label>
+                <textarea id="orcamentoObs" rows="2" placeholder="Detalhes do diagnóstico, garantia das peças, prazo..."></textarea>
+            </div>
+            <div class="no-print" style="max-width: 220px;">
+                <label>Status do Orçamento</label>
+                <select id="orcamentoStatus">
+                    <option value="Pendente">Pendente</option>
+                    <option value="Aprovado">Aprovado</option>
+                    <option value="Concluido">Concluído</option>
+                </select>
+            </div>
+        </div>
+
+        <div class="total-box">
+            Total Geral: R$ <span id="valorTotalGeral">0,00</span>
+        </div>
+
+        <div class="actions-footer no-print">
+            <button type="button" class="btn-secondary" onclick="window.print()">Imprimir / Gerar PDF</button>
+            <button type="button" class="btn-success" onclick="salvarOrcamento()">Salvar Orçamento no Banco</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    // Exibe a data de hoje no cabeçalho
+    document.getElementById('dataAtual').innerText = new Date().toLocaleDateString('pt-BR');
+
+    let itensOrcamento = [];
+
+    // 1. Buscar veículo por placa
+    async function buscarPorPlaca() {
+        const placa = document.getElementById('buscaPlaca').value.trim().toUpperCase();
+        const statusDiv = document.getElementById('statusBusca');
+        
+        if (!placa) {
+            alert('Digite uma placa para buscar.');
+            return;
+        }
+
+        statusDiv.innerHTML = '<span class="badge badge-info">Buscando...</span>';
+
+        try {
+            const resp = await fetch(`historico.php?placa=${encodeURIComponent(placa)}`);
+            const dados = await resp.json();
+
+            if (dados.length > 0) {
+                const reg = dados[0];
+                document.getElementById('veiculoId').value = reg.veiculo_id;
+                document.getElementById('clienteNome').value = reg.cliente_nome;
+                document.getElementById('clienteTelefone').value = reg.telefone || '';
+                document.getElementById('veiculoPlaca').value = reg.placa;
+                document.getElementById('veiculoModelo').value = reg.modelo;
+                document.getElementById('veiculoAno').value = reg.ano || '';
+                document.getElementById('veiculoKm').value = reg.km_atual || '';
+
+                // Esconde botão de salvar cliente pois já está cadastrado
+                document.getElementById('areaBotaoSalvarCliente').classList.add('hidden');
+                statusDiv.innerHTML = `<span class="badge badge-info">Veículo encontrado: ${reg.modelo} (${reg.cliente_nome})</span>`;
+
+                renderizarHistorico(dados);
+            } else {
+                statusDiv.innerHTML = `<span class="badge badge-warn">Placa ${placa} não encontrada. Preencha os dados abaixo para cadastrar.</span>`;
+                exibirNovoCadastro(placa);
+            }
+        } catch (err) {
+            statusDiv.innerHTML = `<span style="color:red;">Erro ao conectar com o servidor PHP. Verifique o XAMPP.</span>`;
+        }
+    }
+
+    function exibirNovoCadastro(placa = '') {
+        document.getElementById('veiculoId').value = '';
+        document.getElementById('clienteNome').value = '';
+        document.getElementById('clienteTelefone').value = '';
+        document.getElementById('clienteCpf').value = '';
+        document.getElementById('veiculoPlaca').value = placa;
+        document.getElementById('veiculoModelo').value = '';
+        document.getElementById('veiculoAno').value = '';
+        document.getElementById('veiculoKm').value = '';
+        document.getElementById('areaBotaoSalvarCliente').classList.remove('hidden');
+        document.getElementById('boxHistorico').classList.add('hidden');
+    }
+
+    // 2. Salvar Cliente + Veículo
+    async function salvarClienteVeiculo() {
+        const payload = {
+            nome: document.getElementById('clienteNome').value.trim(),
+            telefone: document.getElementById('clienteTelefone').value.trim(),
+            cpf_cnpj: document.getElementById('clienteCpf').value.trim(),
+            placa: document.getElementById('veiculoPlaca').value.trim().toUpperCase(),
+            modelo: document.getElementById('veiculoModelo').value.trim(),
+            ano: document.getElementById('veiculoAno').value,
+            km_atual: document.getElementById('veiculoKm').value
+        };
+
+        if (!payload.nome || !payload.placa || !payload.modelo) {
+            alert('Preencha pelo menos Nome do Cliente, Placa e Modelo do Veículo.');
+            return;
+        }
+
+        try {
+            const resp = await fetch('salvar_cliente_veiculo.php', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload)
+            });
+            const res = await resp.json();
+
+            if (res.sucesso) {
+                document.getElementById('veiculoId').value = res.veiculo_id;
+                document.getElementById('areaBotaoSalvarCliente').classList.add('hidden');
+                document.getElementById('statusBusca').innerHTML = `<span class="badge badge-info">Cadastro salvo com sucesso! Agora adicione os itens do orçamento.</span>`;
+            } else {
+                alert('Erro: ' + (res.erro || 'Falha ao cadastrar.'));
+            }
+        } catch (err) {
+            alert('Erro de comunicação com o PHP.');
+        }
+    }
+
+    // 3. Renderizar Histórico
+    function renderizarHistorico(lista) {
+        const box = document.getElementById('boxHistorico');
+        const tbody = document.getElementById('tabelaHistoricoBody');
+        tbody.innerHTML = '';
+
+        const orcamentosValidos = lista.filter(item => item.orcamento_id !== null);
+
+        if (orcamentosValidos.length === 0) {
+            box.classList.add('hidden');
+            return;
+        }
+
+        orcamentosValidos.forEach(o => {
+            const dataFormatada = new Date(o.data_emissao).toLocaleDateString('pt-BR');
+            const valorFormatado = parseFloat(o.valor_total).toLocaleString('pt-BR', { minimumFractionDigits: 2 });
+            tbody.innerHTML += `
+                <tr>
+                    <td>#${o.orcamento_id}</td>
+                    <td>${dataFormatada}</td>
+                    <td><strong>${o.status}</strong></td>
+                    <td>${o.observacoes || '-'}</td>
+                    <td class="text-right">R$ ${valorFormatado}</td>
+                </tr>
+            `;
+        });
+        box.classList.remove('hidden');
+    }
+
+    // 4. Gerenciar Itens do Orçamento
+    function adicionarItem() {
+        const tipo = document.getElementById('itemTipo').value;
+        const descricao = document.getElementById('itemDescricao').value.trim();
+        const quantidade = parseInt(document.getElementById('itemQtd').value);
+        const valor_unitario = parseFloat(document.getElementById('itemValor').value);
+
+        if (!descricao || isNaN(quantidade) || quantidade <= 0 || isNaN(valor_unitario) || valor_unitario < 0) {
+            alert('Preencha a descrição, quantidade e valor corretamente.');
+            return;
+        }
+
+        itensOrcamento.push({ tipo, descricao, quantidade, valor_unitario });
+        
+        // Limpa campos
+        document.getElementById('itemDescricao').value = '';
+        document.getElementById('itemQtd').value = 1;
+        document.getElementById('itemValor').value = '';
+        document.getElementById('itemDescricao').focus();
+
+        atualizarTabelaItens();
+    }
+
+    function removerItem(index) {
+        itensOrcamento.splice(index, 1);
+        atualizarTabelaItens();
+    }
+
+    function atualizarTabelaItens() {
+        const tbody = document.getElementById('tabelaItensBody');
+        tbody.innerHTML = '';
+        let total = 0;
+
+        if (itensOrcamento.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="6" style="text-align: center; color: #6b7280;">Nenhum item adicionado ainda.</td></tr>';
+            document.getElementById('valorTotalGeral').innerText = '0,00';
+            return;
+        }
+
+        itensOrcamento.forEach((item, index) => {
+            const subtotal = item.quantidade * item.valor_unitario;
+            total += subtotal;
+
+            tbody.innerHTML += `
+                <tr>
+                    <td>${item.tipo === 'Peca' ? 'Peça' : 'Serviço'}</td>
+                    <td>${item.descricao}</td>
+                    <td class="text-right">${item.quantidade}</td>
+                    <td class="text-right">R$ ${item.valor_unitario.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</td>
+                    <td class="text-right">R$ ${subtotal.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</td>
+                    <td class="no-print"><button type="button" class="btn-danger" onclick="removerItem(${index})">X</button></td>
+                </tr>
+            `;
+        });
+
+        document.getElementById('valorTotalGeral').innerText = total.toLocaleString('pt-BR', { minimumFractionDigits: 2 });
+    }
+
+    // 5. Salvar Orçamento Completo
+    async function salvarOrcamento() {
+        const veiculoId = document.getElementById('veiculoId').value;
+
+        if (!veiculoId) {
+            alert('Primeiro salve ou localize o cadastro do cliente e veículo.');
+            return;
+        }
+        if (itensOrcamento.length === 0) {
+            alert('Adicione pelo menos uma peça ou serviço ao orçamento.');
+            return;
+        }
+
+        const valorTotal = itensOrcamento.reduce((acc, item) => acc + (item.quantidade * item.valor_unitario), 0);
+
+        const payload = {
+            veiculo_id: veiculoId,
+            km_atual: document.getElementById('veiculoKm').value,
+            status: document.getElementById('orcamentoStatus').value,
+            observacoes: document.getElementById('orcamentoObs').value.trim(),
+            valor_total: valorTotal.toFixed(2),
+            itens: itensOrcamento
+        };
+
+        try {
+            const resp = await fetch('salvar_orcamento.php', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload)
+            });
+            const res = await resp.json();
+
+            if (res.sucesso) {
+                alert(`Orçamento #${res.orcamento_id} salvo com sucesso no banco de dados!`);
+                // Atualiza o histórico na tela
+                document.getElementById('buscaPlaca').value = document.getElementById('veiculoPlaca').value;
+                buscarPorPlaca();
+            } else {
+                alert('Erro ao salvar: ' + (res.erro || 'Erro desconhecido.'));
+            }
+        } catch (err) {
+            alert('Erro ao conectar com salvar_orcamento.php.');
+        }
+    }
+</script>
+
+</body>
+</html>
